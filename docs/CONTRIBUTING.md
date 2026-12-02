@@ -733,8 +733,8 @@ the behaviour enforced by CI (`.github/workflows/compile-and-deps.yml`).
 **Import Guard**: This repository enforces that top-level imports must be limited to Python's
 standard library. Heavy dependencies (like `kfp`, `pandas`, etc.) should be imported within
 function/pipeline bodies. Exceptions can be added to
-`.github/scripts/check_imports/import_exceptions.yaml` when justified (e.g., for test files
-importing `pytest`).
+`.github/scripts/check_imports/import_exceptions.yaml` when justified. Files in `tests/`
+directories are not checked, since they run under pytest rather than inside KFP containers.
 Note: `kfp` is allowlisted at module scope; `kfp_components` is allowlisted at module scope for `pipelines/**`.
 
 **Common error**: `imports non-stdlib module '<module>' at top level`

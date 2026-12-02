@@ -3,16 +3,11 @@ modules:
   - pytest
   - kfp
 files:
-  # Allow any file in test directories to import from tests module
+  # Files in tests directories are not checked, so they need no entries here
   # Glob patterns: * matches any directory, ** matches any path
-  "components/**/tests/*":
-    - tests
-    - pandas
   "components/**/shared/*":
     - pandas
     - component
-  "pipelines/**/tests/*":
-    - tests
   # Allow pipelines to import the repo package at module scope
   "pipelines/*.py":
     - kfp_components
