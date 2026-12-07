@@ -103,8 +103,22 @@ def canonicalize_module_name(name: str) -> str:
     return name.split(".")[0]
 
 
+def is_test_file(path: Path) -> bool:
+    """Return True when the file sits in a `tests` directory.
+
+    Tests run under pytest, not inside KFP containers, so the stdlib-only rule does not apply to them.
+    The check uses the path relative to the current working directory, so a checkout that itself lives
+    under a directory named `tests` is not skipped as a whole.
+    """
+    try:
+        parts = path.resolve().relative_to(Path.cwd()).parts
+    except ValueError:
+        parts = path.parts
+    return "tests" in parts[:-1]
+
+
 def discover_python_files(paths: Sequence[str]) -> list[Path]:
-    """Collect Python files from individual files or by walking directories."""
+    """Collect Python files from individual files or by walking directories, skipping test files."""
     python_files: list[Path] = []
 
     for raw_path in paths:
@@ -113,10 +127,13 @@ def discover_python_files(paths: Sequence[str]) -> list[Path]:
         if any(part.startswith(".") for part in path.parts):
             continue
         if path.is_file() and path.suffix == ".py":
-            python_files.append(path)
+            if not is_test_file(path):
+                python_files.append(path)
         elif path.is_dir():
             for candidate in path.rglob("*.py"):
                 if any(part.startswith(".") for part in candidate.parts):
+                    continue
+                if is_test_file(candidate):
                     continue
                 python_files.append(candidate)
 

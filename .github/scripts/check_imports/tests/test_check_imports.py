@@ -225,6 +225,45 @@ class TestDiscoverPythonFiles:
             files = discover_python_files([str(dir1), str(dir2)])
             assert len(files) == 2
 
+    def test_skip_tests_directories(self):
+        """Test that files in a tests directory are skipped when walking a directory."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            component_dir = Path(tmpdir) / "components" / "training" / "my_component"
+            tests_dir = component_dir / "tests"
+            tests_dir.mkdir(parents=True)
+            (component_dir / "component.py").touch()
+            (tests_dir / "__init__.py").touch()
+            (tests_dir / "test_component_unit.py").touch()
+
+            files = discover_python_files([str(Path(tmpdir) / "components")])
+            assert [f.name for f in files] == ["component.py"]
+
+    def test_skip_test_file_passed_directly(self):
+        """Test that a changed test file passed on the command line (as CI does) is skipped."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            component_dir = Path(tmpdir) / "my_component"
+            tests_dir = component_dir / "tests"
+            tests_dir.mkdir(parents=True)
+            (component_dir / "component.py").touch()
+            (tests_dir / "test_component_unit.py").touch()
+
+            files = discover_python_files(
+                [str(component_dir / "component.py"), str(tests_dir / "test_component_unit.py")]
+            )
+            assert [f.name for f in files] == ["component.py"]
+
+    def test_checkout_under_tests_directory_is_checked(self, monkeypatch):
+        """Test that only tests directories inside the working directory are skipped."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir) / "tests" / "repo"
+            (repo / "components" / "tests").mkdir(parents=True)
+            (repo / "components" / "component.py").touch()
+            (repo / "components" / "tests" / "test_component.py").touch()
+            monkeypatch.chdir(repo)
+
+            files = discover_python_files(["components"])
+            assert [f.name for f in files] == ["component.py"]
+
 
 class TestTopLevelImportVisitor:
     """Test the TopLevelImportVisitor class."""
@@ -400,6 +439,21 @@ def foo():
             assert result == 0
         finally:
             file_path.unlink()
+
+    def test_test_files_need_no_exceptions(self):
+        """Test that a test file importing a third-party module passes while a component file still fails."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            component_dir = Path(tmpdir) / "my_component"
+            tests_dir = component_dir / "tests"
+            tests_dir.mkdir(parents=True)
+            (tests_dir / "test_component_unit.py").write_text("import pandas as pd\n")
+            (component_dir / "component.py").write_text("import kfp\n")
+
+            files = discover_python_files([str(component_dir)])
+            assert check_imports(files, ImportGuardConfig(module_allowlist=["kfp"])) == 0
+
+            (component_dir / "component.py").write_text("import pandas as pd\n")
+            assert check_imports(files, ImportGuardConfig(module_allowlist=["kfp"])) == 1
 
     def test_path_scoped_allowlist(self):
         """Test path-scoped allowlists work correctly."""
