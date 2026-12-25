@@ -19,6 +19,10 @@ This component trains a linear regression model used for testing subcategory REA
 |------|------|-------------|
 | Output | `str` | Path to the trained model artifact. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Usage Examples 🧪
 
 ```python

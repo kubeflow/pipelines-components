@@ -26,6 +26,14 @@
 | Output | `{{ returns.type }}` | {{ returns.description }} |
 
 {% endif %}
+{% if base_images %}
+## Base Images
+
+{% for image in base_images %}
+- `{{ image }}`
+{% endfor %}
+
+{% endif %}
 {% if example_code %}
 ## Usage Examples 🧪
 

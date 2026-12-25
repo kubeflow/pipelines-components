@@ -246,6 +246,7 @@ class ReadmeContentGenerator:
         return {
             "title": title,
             "overview": overview,
+            "base_images": self.metadata.get("base_images", []),
             "parameters": parameters,
             "returns": returns,
             "component_name": component_name,

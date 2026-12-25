@@ -30,6 +30,10 @@ metrics.
 | `export_path` | `str` | `""` | Base PVC path for exports (required if export_to_pvc is True). |
 | `runtime_params` | `dict` | `None` | Per-block parameter overrides as a dict of {block_name: {param: value}}. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Metadata 🗂️
 
 - **Name**: sdg_hub

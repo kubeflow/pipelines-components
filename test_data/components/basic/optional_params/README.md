@@ -21,6 +21,10 @@ This component demonstrates optional parameters with defaults.
 |------|------|-------------|
 | Output | `str` | The processed text. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Usage Examples 🧪
 
 ```python
