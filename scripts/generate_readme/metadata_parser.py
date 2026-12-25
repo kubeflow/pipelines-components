@@ -12,6 +12,9 @@ from typing import Any, Dict, Optional, Union
 
 from docstring_parser import parse as parse_docstring
 
+from scripts.lib.kfp_compilation import extract_decorator_name
+from scripts.lib.parsing import get_base_image_keyword
+
 logger = logging.getLogger(__name__)
 
 
@@ -30,10 +33,10 @@ class MetadataParser:
         """
         self.file_path = file_path
         self._source: Optional[str] = None
-        self._tree: Optional[ast.AST] = None
+        self._tree: Optional[ast.Module] = None
         self.function_type = function_type
 
-    def _get_ast_tree(self) -> ast.AST:
+    def _get_ast_tree(self) -> ast.Module:
         """Get the parsed AST tree, caching for reuse.
 
         Returns:
@@ -44,6 +47,73 @@ class MetadataParser:
                 self._source = f.read()
             self._tree = ast.parse(self._source)
         return self._tree
+
+    @staticmethod
+    def _component_image(decorator: ast.expr, constants: dict[str, ast.expr]) -> str | None:
+        """Use the SDK default only when the image is omitted or explicitly None."""
+        if isinstance(decorator, ast.Call):
+            keyword = get_base_image_keyword(decorator)
+            if keyword:
+                value = keyword.value
+                if isinstance(value, ast.Name):
+                    value = constants.get(value.id, value)
+                if not isinstance(value, ast.Constant):
+                    return None
+                if value.value is not None:
+                    return value.value if isinstance(value.value, str) else None
+            elif any(kw.arg is None for kw in decorator.keywords):
+                return None  # **kwargs may supply a base image
+
+        from kfp.dsl.component_factory import ComponentInfo
+
+        return ComponentInfo.base_image
+
+    def _component_images(self, names: set[str]) -> set[str]:
+        """Resolve component images without importing or compiling the asset."""
+        constants = {}
+        images = set()
+        for node in self._get_ast_tree().body:
+            # Decorators see the bindings in scope at the function definition.
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        constants[target.id] = node.value
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
+                constants[node.target.id] = node.value
+
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or node.name not in names:
+                continue
+            for decorator in node.decorator_list:
+                if extract_decorator_name(decorator) == "component":
+                    image = self._component_image(decorator, constants)
+                    if image:
+                        images.add(image)
+        return images
+
+    def _base_images(self, function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
+        """Collect unique images for this component or the pipeline's direct component calls."""
+        if self.function_type == "component":
+            return sorted(self._component_images({function.name}))
+
+        calls = {
+            node.func.id
+            for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        images = self._component_images(calls)
+        # The kfp_components package maps to the catalog root in pyproject.toml.
+        root = next((p.parent for p in self.file_path.resolve().parents if p.name == "pipelines"), None)
+        if root is not None:
+            for node in self._get_ast_tree().body:
+                if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
+                    continue
+                if not node.module.startswith("kfp_components.components.") or not node.module.endswith(".component"):
+                    continue
+                names = {alias.name for alias in node.names if (alias.asname or alias.name) in calls}
+                path = root.joinpath(*node.module.split(".")[1:]).with_suffix(".py")
+                if names and path.is_file() and path.resolve().is_relative_to(root / "components"):
+                    images.update(MetadataParser(path, "component")._component_images(names))
+        return sorted(images)
 
     def _parse_google_docstring(self, docstring: str) -> Dict[str, Any]:
         """Parse Google-style docstring to extract Args and Returns sections.
@@ -210,6 +280,7 @@ class MetadataParser:
             # Extract basic function information
             metadata = {
                 "name": component_name,
+                "base_images": self._base_images(func_node),
                 "docstring": docstring,
                 "parameters": {},
                 "returns": {},

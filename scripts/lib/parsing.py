@@ -88,7 +88,7 @@ def _is_kfp_decorator(decorator: ast.expr) -> bool:
     return extract_decorator_name(decorator) in _ALL_KFP_DECORATORS
 
 
-def _get_base_image_keyword(decorator: ast.Call) -> ast.keyword | None:
+def get_base_image_keyword(decorator: ast.Call) -> ast.keyword | None:
     """Find the base_image keyword argument in a decorator call."""
     for keyword in decorator.keywords:
         if keyword.arg == "base_image":
@@ -134,7 +134,7 @@ def get_base_image_locations(file_path: Path) -> list[BaseImageInfo]:
             if not _is_kfp_decorator(decorator) or not isinstance(decorator, ast.Call):
                 continue
 
-            keyword = _get_base_image_keyword(decorator)
+            keyword = get_base_image_keyword(decorator)
             if keyword:
                 results.append(_extract_base_image_info(keyword, node.name, file_path))
 
