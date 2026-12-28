@@ -96,17 +96,21 @@ def sdg(
     # =========================================================================
     # INPUT HANDLING
     # =========================================================================
+    # Keep input values as they are. By default, pandas guesses column types and
+    # changes text that looks like a number or a date (e.g. "02139" becomes 2139).
+    read_options = {"lines": True, "dtype": False, "convert_dates": False}
+
     if input_artifact:
         logger.info(f"Loading input from KFP artifact: {input_artifact.path}")
         if not os.path.exists(input_artifact.path):
             raise FileNotFoundError(f"Input artifact file not found: {input_artifact.path}")
-        df = pd.read_json(input_artifact.path, lines=True)
+        df = pd.read_json(input_artifact.path, **read_options)
         logger.info("Using input_artifact as data source")
     elif input_pvc_path:
         logger.info(f"Loading input from PVC: {input_pvc_path}")
         if not os.path.exists(input_pvc_path):
             raise FileNotFoundError(f"Input file not found: {input_pvc_path}")
-        df = pd.read_json(input_pvc_path, lines=True)
+        df = pd.read_json(input_pvc_path, **read_options)
         logger.info("Using input_pvc_path as data source")
     else:
         raise ValueError("No input provided. Supply 'input_artifact' or 'input_pvc_path'.")

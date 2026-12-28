@@ -1,5 +1,6 @@
 """Unit tests for the sdg_hub component."""
 
+import json
 import os
 import tempfile
 from unittest import mock
@@ -190,6 +191,39 @@ class TestInputArtifact:
         result = pd.read_json(output_artifact.path, lines=True)
         assert result["source"].tolist() == ["artifact"]
         assert result["value"].tolist() == [100]
+
+
+class TestInputValuesPreserved:
+    """Tests that loading the input does not change its values."""
+
+    @pytest.mark.parametrize("input_source", ["input_artifact", "input_pvc_path"])
+    @mock.patch("sdg_hub.core.flow.base.Flow.from_yaml")
+    @mock.patch("sdg_hub.core.flow.registry.FlowRegistry.get_flow_path_safe")
+    def test_values_are_not_converted(
+        self, mock_get_path, mock_from_yaml, input_source, output_artifact, output_metrics, tmp_dir
+    ):
+        """Verify text that looks like a number or a date stays text, and numbers stay numbers."""
+        rows = [
+            {"document": "0042", "answer": "1.50", "id": "12345678901234567890", "date": "2024-01-01", "count": 1},
+            {"document": "0043", "answer": "1e5", "id": "12345678901234567891", "date": "2024-02-01", "count": 2},
+        ]
+        input_path = os.path.join(tmp_dir, "typed_input.jsonl")
+        with open(input_path, "w") as f:
+            f.writelines(json.dumps(row) + "\n" for row in rows)
+
+        mock_get_path.return_value = "/resolved/flow.yaml"
+        mock_flow = _make_mock_flow()
+        mock_from_yaml.return_value = mock_flow
+
+        input_value = MockArtifact(input_path) if input_source == "input_artifact" else input_path
+        _call_sdg(output_artifact, output_metrics, flow_id="test-flow", **{input_source: input_value})
+
+        flow_input = mock_flow.generate.call_args.args[0]
+        assert flow_input.to_dict(orient="records") == rows
+
+        # Parse with json, because pd.read_json would convert the values again.
+        with open(output_artifact.path) as f:
+            assert [json.loads(line) for line in f] == rows
 
 
 class TestFlowSelection:
