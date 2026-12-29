@@ -2,6 +2,7 @@
 
 import logging
 import sys
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -12,6 +13,7 @@ from scripts.generate_readme.category_index_generator import (
 from scripts.generate_readme.constants import CUSTOM_CONTENT_MARKER, EXIT_ERROR
 from scripts.generate_readme.content_generator import ReadmeContentGenerator
 from scripts.generate_readme.metadata_parser import MetadataParser
+from scripts.lib.base_image import resolve_base_images
 
 logger = logging.getLogger(__name__)
 
@@ -286,6 +288,14 @@ class ReadmeWriter:
             sys.exit(EXIT_ERROR)
 
         logger.debug(f"Extracted metadata for {len(metadata.get('parameters', {}))} parameters")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            resolution = resolve_base_images(self.source_file, self.function_type, temp_dir)
+        if resolution.errors:
+            for error in resolution.errors:
+                logger.error(f"Could not resolve base images for {self.source_file}: {error}")
+            sys.exit(EXIT_ERROR)
+        metadata["base_images"] = sorted(resolution.images)
 
         # Generate README content
         readme_content_generator = ReadmeContentGenerator(metadata, self.source_dir)

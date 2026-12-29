@@ -13,6 +13,10 @@ This pipeline demonstrates basic pipeline structure for testing the README gener
 | `input_text` | `str` | `None` | The input text to process. |
 | `iterations` | `int` | `3` | Number of iterations to run. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Metadata 🗂️
 
 - **Name**: Simple Pipeline

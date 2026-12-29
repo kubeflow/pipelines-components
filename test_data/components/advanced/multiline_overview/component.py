@@ -3,7 +3,7 @@
 from kfp import dsl
 
 
-@dsl.component(name="multiline_overview")
+@dsl.component
 def process_data(input_data: str) -> str:
     """This component processes various types of data including structured, semi-structured, and unstructured formats while applying complex transformations and business rules to ensure data quality and consistency across the entire pipeline workflow.
 

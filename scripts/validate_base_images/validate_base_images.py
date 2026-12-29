@@ -10,7 +10,6 @@ Usage:
 """
 
 import argparse
-import os
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -19,8 +18,8 @@ from typing import Any
 
 from ..lib.base_image import (
     BaseImageAllowlist,
-    get_base_images_from_compile_result,
     load_base_image_allowlist,
+    resolve_base_images,
 )
 from ..lib.base_image import is_valid_base_image as _is_valid_base_image
 from ..lib.base_image import validate_base_images as _validate_base_images
@@ -32,7 +31,6 @@ from ..lib.discovery import (
     resolve_component_path,
     resolve_pipeline_path,
 )
-from ..lib.kfp_compilation import compile_and_get_yaml, find_decorated_functions_runtime, load_module_from_path
 
 
 @dataclass
@@ -104,20 +102,6 @@ def validate_base_images(images: set[str], config: ValidationConfig | None = Non
     return _validate_base_images(images, config.allowlist)
 
 
-def _create_result(asset: dict[str, Any], asset_type: str) -> dict[str, Any]:
-    """Create an initial result dict for an asset."""
-    return {
-        "category": asset["category"],
-        "name": asset["name"],
-        "type": asset_type,
-        "path": str(asset["path"]),
-        "base_images": set(),
-        "invalid_base_images": set(),
-        "errors": [],
-        "compiled": False,
-    }
-
-
 def process_asset(
     asset: dict[str, Any],
     asset_type: str,
@@ -131,44 +115,17 @@ def process_asset(
     if config is None:
         config = get_config()
 
-    result = _create_result(asset, asset_type)
-    module_name = f"{asset['category']}_{asset['name']}_{asset_type}"
-
-    try:
-        module = load_module_from_path(asset["module_path"], module_name)
-    except Exception as e:
-        result["errors"].append(f"Failed to load module: {e}")
-        return result
-
-    functions = find_decorated_functions_runtime(module, asset_type)
-    if not functions:
-        result["errors"].append(f"No @dsl.{asset_type} decorated functions found")
-        return result
-
-    compiled_count = 0
-    failed_count = 0
-    for func_name, func in functions:
-        output_path = os.path.join(temp_dir, f"{module_name}_{func_name}.yaml")
-        try:
-            ir_yaml = compile_and_get_yaml(func, output_path)
-            result["compiled"] = True
-            compiled_count += 1
-            result["base_images"].update(get_base_images_from_compile_result(ir_yaml))
-        except Exception as e:
-            failed_count += 1
-            print(f"  Warning: Failed to compile {func}: {e}")
-
-    if not result["compiled"]:
-        result["errors"].append(f"All {len(functions)} function(s) failed to compile")
-    elif failed_count:
-        result["errors"].append(
-            f"{failed_count}/{len(functions)} function(s) failed to compile ({compiled_count} succeeded)"
-        )
-
-    result["invalid_base_images"] = validate_base_images(result["base_images"], config)
-    result["base_images"] = sorted(result["base_images"])
-
-    return result
+    resolution = resolve_base_images(Path(asset["module_path"]), asset_type, temp_dir)
+    return {
+        "category": asset["category"],
+        "name": asset["name"],
+        "type": asset_type,
+        "path": str(asset["path"]),
+        "base_images": sorted(resolution.images),
+        "invalid_base_images": validate_base_images(resolution.images, config),
+        "errors": resolution.errors,
+        "compiled": resolution.compiled,
+    }
 
 
 def _print_result(result: dict[str, Any]) -> None:

@@ -31,13 +31,11 @@ uv run -m scripts.generate_readme --component components/some_category/my_compon
 - **Automatic metadata extraction**: Parses Python functions decorated with
   `@dsl.component` or `@dsl.pipeline`, and augments with metadata from
   `metadata.yaml`
-- **Base images** are listed once in alphabetical order. The generator reads
-  `@dsl.component` decorators without executing the asset. It recognizes
-  string literals, module-level string constants and the installed KFP default.
-  For pipelines, it follows direct calls to local components and components
-  imported with `from kfp_components.components.…component import …`.
-  Dynamic expressions and external components are skipped. If no image can
-  be determined, the section is omitted.
+- **Base images** are listed once in alphabetical order using the same compiled
+  KFP specifications as the CI base image validator. This includes SDK defaults
+  and images from imported components. Both check and fix modes import the
+  asset and run its module-level code, so use trusted sources. If loading or
+  compilation fails, the generator exits with code 2 before writing any files.
 - **Google-style docstring parsing**: Extracts parameter descriptions and
   return values
 - **Custom content preservation**: Preserves user-added content after the
