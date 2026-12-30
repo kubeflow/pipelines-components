@@ -4,7 +4,7 @@ import os
 import re
 import tempfile
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -223,7 +223,7 @@ def validate_base_images(
 
 
 def _sanitize_module_name(asset_file: Path, asset_type: str) -> str:
-    name = re.sub(r"\W+", "_", f"check_base_image_tags_{asset_type}_{asset_file}")
+    name = re.sub(r"\W+", "_", f"base_images_{asset_type}_{asset_file}")
     if not name.isidentifier():
         name = f"m_{name}"
     return name
@@ -241,29 +241,60 @@ def _discover_candidate_asset_files(directories: list[str]) -> list[tuple[str, P
     return candidate_files
 
 
-def _compile_asset_images(asset_file: Path, asset_type: str, tmpdir: str) -> set[str] | None:
+@dataclass
+class BaseImageResolution:
+    """Images from successful compilations and any failures for the same asset."""
+
+    images: set[str] = field(default_factory=set)
+    compiled: bool = False
+    errors: list[str] = field(default_factory=list)
+
+
+def resolve_base_images(
+    asset_file: Path, asset_type: str, tmpdir: str, *, require_functions: bool = True
+) -> BaseImageResolution:
+    """Import an asset and collect its runtime images from the compiled KFP specs.
+
+    Keep successful results on partial failure so CI can still check their images.
+    Callers generating documentation must check errors before publishing the list.
+    """
+    result = BaseImageResolution()
     module_name = _sanitize_module_name(asset_file, asset_type)
     try:
         module = load_module_from_path(str(asset_file), module_name)
     except Exception as e:
-        raise BaseImageTagCheckError(asset_file, f"Failed to load module: {e}") from e
+        result.errors.append(f"Failed to load module: {e}")
+        return result
 
     functions = find_decorated_functions_runtime(module, asset_type)
-    if not functions:
-        return None
+    if not functions and require_functions:
+        result.errors.append(f"No @dsl.{asset_type} decorated functions found")
 
-    images: set[str] = set()
-    for func_name, func in functions:
-        output_path = os.path.join(tmpdir, f"{module_name}_{func_name}.yaml")
+    for index, (func_name, func) in enumerate(functions):
+        output_path = os.path.join(tmpdir, f"asset_{index}.yaml")
         try:
             ir_yaml = compile_and_get_yaml(func, output_path)
+            result.images.update(get_base_images_from_compile_result(ir_yaml))
+            result.compiled = True
         except Exception as e:
-            raise BaseImageTagCheckError(
-                asset_file,
-                f"Compilation failed for function '{func_name}': {e}",
-            ) from e
-        images.update(get_base_images_from_compile_result(ir_yaml))
-    return images
+            result.errors.append(f"Compilation failed for function '{func_name}': {e}")
+
+    if functions and result.errors:
+        failed = len(result.errors)
+        total = len(functions)
+        if result.compiled:
+            result.errors.append(f"{failed}/{total} function(s) failed to compile ({total - failed} succeeded)")
+        else:
+            result.errors.append(f"All {total} function(s) failed to compile")
+    return result
+
+
+def _compile_asset_images(asset_file: Path, asset_type: str, tmpdir: str) -> set[str] | None:
+    """Skip files without decorated functions when scanning directories for image tags."""
+    result = resolve_base_images(asset_file, asset_type, tmpdir, require_functions=False)
+    if result.errors:
+        raise BaseImageTagCheckError(asset_file, result.errors[0])
+    return result.images if result.compiled else None
 
 
 def check_base_image_tags(directories: list[str], image_prefix: str, expected_tag: str) -> tuple[bool, list[dict]]:

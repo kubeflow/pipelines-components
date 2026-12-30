@@ -31,6 +31,11 @@ uv run -m scripts.generate_readme --component components/some_category/my_compon
 - **Automatic metadata extraction**: Parses Python functions decorated with
   `@dsl.component` or `@dsl.pipeline`, and augments with metadata from
   `metadata.yaml`
+- **Base images** are listed once in alphabetical order using the same compiled
+  KFP specifications as the CI base image validator. This includes SDK defaults
+  and images from imported components. Both check and fix modes import the
+  asset and run its module-level code, so use trusted sources. If loading or
+  compilation fails, the generator exits with code 2 before writing any files.
 - **Google-style docstring parsing**: Extracts parameter descriptions and
   return values
 - **Custom content preservation**: Preserves user-added content after the

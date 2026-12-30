@@ -18,6 +18,10 @@ Downloads the yoda_sentences dataset from HuggingFace, renames columns to match 
 | `yoda_input_dataset` | `str` | `dvgodoy/yoda_sentences` | Dataset to download from HuggingFace |
 | `train_split_ratio` | `float` | `0.8` | Ratio for training (0.0-1.0), defaults to 0.8 |
 
+## Base Images
+
+- `python:3.11`
+
 ## Metadata 🗂️
 
 - **Name**: yoda_data_processor

@@ -23,6 +23,10 @@ The component is designed for flexibility and can be used in multiple pipeline s
 |------|------|-------------|
 | Output | `str` | The processed data. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Usage Examples 🧪
 
 ```python

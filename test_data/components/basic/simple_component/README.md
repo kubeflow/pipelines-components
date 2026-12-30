@@ -19,6 +19,10 @@ This is a simple component used for testing the README generator.
 |------|------|-------------|
 | Output | `str` | The processed result. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Usage Examples 🧪
 
 ```python

@@ -18,6 +18,10 @@ artifact.
 | `temperature` | `float` | `0.7` | LLM sampling temperature. |
 | `max_tokens` | `int` | `256` | Max response tokens. |
 
+## Base Images
+
+- `python:3.11`
+
 ## Metadata 🗂️
 
 - **Name**: sdg_hub
