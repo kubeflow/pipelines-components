@@ -40,6 +40,8 @@ Agents typically interact with this repository in three modes. Use the mode to d
   reference the workflows under `.github/workflows/` (example: [`.github/workflows/python-lint.yml`](.github/workflows/python-lint.yml)).
 - **New assets require approval**: for initial contributions (introducing a new component/pipeline to the catalog),
   follow the approval process in [`GOVERNANCE.md`](docs/GOVERNANCE.md).
+- **Commit messages**: follow the [Conventional Commits](https://conventionalcommits.org/) format with a type prefix (`feat`, `fix`, `docs`, etc.), for example `docs: update AGENTS.md`. See [`CONTRIBUTING.md`](docs/CONTRIBUTING.md).
+- **Branching**: `main` is for active development, so base new work on it. `release-<major>.<minor>` branches (e.g., `release-1.11`) are for release maintenance. See [Branching Strategy](docs/CONTRIBUTING.md#branching-strategy).
 
 ## Mode 1: Contributing a component or pipeline
 
